@@ -47,11 +47,11 @@ ARG KRISHIV_PGO_CHECK=warn
 ARG CARGO_BUILD_JOBS
 ARG CARGO_PROFILE_DIST_LTO
 ARG CARGO_PROFILE_DIST_CODEGEN_UNITS
-# The optional secret `ca_bundle` is a PEM file of the CAs cargo trusts, for a network whose proxy re-signs TLS.
+# The optional secret `ca_bundle` is a PEM file of the CAs cargo and rustup trust, for a network whose proxy re-signs TLS.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
     --mount=type=secret,id=ca_bundle \
-    if [ -s /run/secrets/ca_bundle ]; then export CARGO_HTTP_CAINFO=/run/secrets/ca_bundle; fi \
+    if [ -s /run/secrets/ca_bundle ]; then export CARGO_HTTP_CAINFO=/run/secrets/ca_bundle SSL_CERT_FILE=/run/secrets/ca_bundle; fi \
     && if [ "$TARGETARCH" = amd64 ]; then \
         TRIPLE=x86_64-unknown-linux-gnu \
         && apt-get update && apt-get install -y --no-install-recommends zstd && rm -rf /var/lib/apt/lists/* \
