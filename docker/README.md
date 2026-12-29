@@ -39,6 +39,43 @@ Release binaries for Linux are stripped. The line tables of `krishiv-linux-aarch
 or use `perf report --symfs`/`addr2line -e krishiv-linux-aarch64.debug <address>`. The x86-64 binaries
 (`krishiv-linux-x86_64`, `krishiv-compat-linux-x86_64`) have no `.debug` asset yet.
 
+## Hive metastore
+
+The published images cannot serve a `hive` catalog. To read Iceberg, Delta and unpartitioned Parquet tables straight from
+a Hive metastore (Thrift, no Kerberos or SASL), build the image with the `catalog-hive` feature:
+
+```text
+docker buildx build -f docker/Dockerfile -t krishiv:hive \
+  --build-arg KRISHIV_FEATURES=server,connect,flight-sql,cloud,ui,delta,iceberg,catalog-iceberg-rest,catalog-hive,telemetry-logs .
+```
+
+On a machine with little memory (about 8 GB), add these arguments. The binary may be slower than a release:
+
+```text
+  --build-arg CARGO_BUILD_JOBS=2 --build-arg CARGO_PROFILE_DIST_LTO=thin --build-arg CARGO_PROFILE_DIST_CODEGEN_UNITS=16
+```
+
+Behind a proxy that re-signs TLS, pass the CAs that the machine trusts: `--secret id=ca_bundle,src=/etc/ssl/certs/ca-certificates.crt`.
+
+Then declare the catalog when the server starts, here with tables in an S3-compatible store:
+
+```text
+docker run -d --name krishiv -p 15002:15002 -p 8080:8080 \
+  -e KRISHIV_AUTH_TOKEN -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
+  -e AWS_REGION=us-east-1 -e AWS_ENDPOINT_URL=http://minio.example.com:9000 -e AWS_ALLOW_HTTP=true \
+  krishiv:hive server \
+  --conf=krishiv.catalog.lake.type=hive \
+  --conf=krishiv.catalog.lake.uri=thrift://metastore.example.com:9083 \
+  --conf=krishiv.catalog.lake.storage=allowed-prefixes \
+  --conf=krishiv.io.objectStore.allowedPrefixes=s3://bucket/warehouse \
+  --conf=krishiv.io.egress.allowedCidrs=10.0.0.5/32
+```
+
+`allowedCidrs` holds the store's network when its address is private. The catalog is read-only unless
+`krishiv.catalog.lake.option.write=true`, which lets Krishiv change the metastore that other engines use. Table
+permissions of other engines (such as Apache Ranger policies in Trino) do not apply: give the server a store key that
+reads only what its users may see. See [the Hive metastore catalog](../docs/connectors/hive-metastore.md).
+
 ## Licenses
 
 Krishiv's `LICENSE` and `NOTICE`, and `THIRD-PARTY-NOTICES.txt` (every third-party crate linked into the binary,

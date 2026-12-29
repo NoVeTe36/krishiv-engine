@@ -43,9 +43,16 @@ ARG TARGETARCH
 # KRISHIV_PGO_CHECK=strict fails the build on ids that are not the profile's (publish-docker.yml, and
 # docker.yml per .github/scripts/pgo-check-mode.sh); the default warns, as a stale profile costs speed only.
 ARG KRISHIV_PGO_CHECK=warn
+# For a build machine with little memory; unset, the build is that of the releases (docker/README.md, "Hive metastore").
+ARG CARGO_BUILD_JOBS
+ARG CARGO_PROFILE_DIST_LTO
+ARG CARGO_PROFILE_DIST_CODEGEN_UNITS
+# The optional secret `ca_bundle` is a PEM file of the CAs cargo trusts, for a network whose proxy re-signs TLS.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
-    if [ "$TARGETARCH" = amd64 ]; then \
+    --mount=type=secret,id=ca_bundle \
+    if [ -s /run/secrets/ca_bundle ]; then export CARGO_HTTP_CAINFO=/run/secrets/ca_bundle; fi \
+    && if [ "$TARGETARCH" = amd64 ]; then \
         TRIPLE=x86_64-unknown-linux-gnu \
         && apt-get update && apt-get install -y --no-install-recommends zstd && rm -rf /var/lib/apt/lists/* \
         && zstd -q -d -f pgo/krishiv-x86_64.profdata.zst -o /tmp/krishiv-x86_64.profdata \
