@@ -45,7 +45,7 @@ The published images cannot serve a `hive` catalog. To read Iceberg, Delta and u
 a Hive metastore (Thrift, no Kerberos or SASL), build the image with the `catalog-hive` feature:
 
 ```text
-docker buildx build -f docker/Dockerfile -t krishiv:hive \
+docker buildx build -f docker/Dockerfile -t krishiv:hive --build-arg KRISHIV_GIT_SHA=$(git rev-parse HEAD) \
   --build-arg KRISHIV_FEATURES=server,connect,flight-sql,cloud,ui,delta,iceberg,catalog-iceberg-rest,catalog-hive,telemetry-logs .
 ```
 
